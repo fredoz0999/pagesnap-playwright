@@ -42,6 +42,18 @@ Full cheatsheet: **[Tutorial.md](Tutorial.md)**
 
 Never Ctrl+K. No auto-capture on navigation. Toast: Saved snapshot #N. `data-snapshot-tool` is excluded from YAML.
 
+## Batch capture (URL list)
+
+For many pages that need no interaction, skip the toolbar and capture a list unattended:
+
+```
+npm run capture -- --urls-file=urls.txt
+```
+
+`urls.txt` has one URL per line; blank lines and `#` comments are skipped. Batch runs headless (add `--headed` to watch) and writes a normal session folder, `pageSnapshots/session-batch-<ts>/`: one YAML per URL, `flow.md`, prompts and the `lean/` pack, plus `batch-report.md` listing what was captured and what failed. A URL that fails to load or answers 4xx/5xx is recorded and the run continues; the exit code is 1 if any URL failed. No diffs or action recordings are written, since consecutive pages are unrelated.
+
+Batch captures each page as it loads. For states behind a click (open accordion, second tab), use a manual session or `ScriptedSession`. `--load-storage=` works for signed-in pages; `--load-cookies=` is manual mode only.
+
 ## Attach to Chrome
 
 Pass `--connect=` or `--cdp=` with a Chrome DevTools debugging-port URL (for example `http://127.0.0.1:9222`). Start Chrome with a remote-debugging port, then attach. The start URL is optional if a tab is already open.
