@@ -18,7 +18,7 @@ npm install
 npm run capture -- https://example.com
 ```
 
-Then walk the app. Ctrl+M capture, Ctrl+Shift+M note, Ctrl+Q end. Uses your installed Chrome (no browser download).
+Then walk the app. Ctrl+M capture, Ctrl+Shift+M note, Ctrl+Q end. Uses your installed Chrome (no browser download). Needs Node 22+.
 
 ```
 npm run capture -- https://example.com --framework=playwright --goal='Register a user'
@@ -41,6 +41,18 @@ Full cheatsheet: **[Tutorial.md](Tutorial.md)**
 | **Ctrl+Q / Cmd+Q** | End session |
 
 Never Ctrl+K. No auto-capture on navigation. Toast: Saved snapshot #N. `data-snapshot-tool` is excluded from YAML.
+
+## Batch capture (URL list)
+
+For many pages that need no interaction, skip the toolbar and capture a list unattended:
+
+```
+npm run capture -- --urls-file=urls.txt
+```
+
+`urls.txt` has one URL per line; blank lines and `#` comments are skipped. Batch runs headless (add `--headed` to watch), writes one YAML per URL into `pageSnapshots/session-batch-<ts>/`, and adds `batch-report.md` listing what was captured and what failed. A URL that fails to load or answers 4xx/5xx is recorded and the run continues; the exit code is 1 if any URL failed. No diffs are written, since consecutive pages are unrelated.
+
+Batch captures each page as it loads. For states behind a click (open accordion, second tab), use a manual session. `--load-storage=` works for signed-in pages; `--load-cookies=` is manual mode only.
 
 ## Attach to Chrome
 

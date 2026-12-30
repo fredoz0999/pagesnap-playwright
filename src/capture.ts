@@ -30,6 +30,10 @@ export class SnapshotCapture {
   toolbarPosition = "right";
   lean = true;
   noUrls = true;
+  /** Batch mode: file with one URL per line. Capture runs unattended, no toolbar. */
+  urlsFile: string | null = null;
+  /** Batch mode opens a visible window instead of running headless. */
+  headed = false;
 
   static sessionFolderTs = sessionFolderTs;
   static parseCookieJson = parseCookieJson;
@@ -100,6 +104,8 @@ export class SnapshotCapture {
 
   applyExtraFlag(a: string, cut: (prefix: string) => string): void {
     if (a === "--headless") { this.headless = true; return; }
+    if (a === "--headed") { this.headed = true; return; }
+    if (a.startsWith("--urls-file=")) { this.urlsFile = emptyToNull(cut("--urls-file=")); return; }
     if (a.startsWith("--connect=")) { this.connectUrl = cut("--connect="); return; }
     if (a.startsWith("--cdp=")) { this.connectUrl = cut("--cdp="); return; }
     console.error("Unknown option: " + a);
@@ -139,6 +145,7 @@ export class SnapshotCapture {
     if ("toolbarPosition" in props) this.toolbarPosition = normalizeToolbarPosition(props.toolbarPosition);
     if ("timezone" in props) this.setTimezone(props.timezone);
     if ("headless" in props) this.headless = parseBool(props.headless);
+    if ("headed" in props) this.headed = parseBool(props.headed);
     if ("connect" in props) this.connectUrl = emptyToNull(props.connect);
     if ("cdp" in props) this.connectUrl = emptyToNull(props.cdp) ?? this.connectUrl;
   }
@@ -155,6 +162,12 @@ export class SnapshotCapture {
   }
 
   async run(args: string[]): Promise<void> {
+    if (args.some((a) => a.startsWith("--urls-file="))) {
+      const batch = await import("./batch.js");
+      const failed = await batch.runBatch(this, args);
+      if (failed > 0) process.exitCode = 1;
+      return;
+    }
     const mod = await import("./runtime.js");
     await mod.runCapture(this, args);
   }

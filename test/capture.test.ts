@@ -582,3 +582,49 @@ describe("accessible name cleanup", () => {
   });
 });
 
+
+describe("batch url list", () => {
+  it("keeps http(s) urls, skips comments, blanks and duplicates", async () => {
+    const { parseUrlList } = await import("../src/util-parse.js");
+    const { urls, rejected } = parseUrlList(
+      "# knowledge hub\nhttps://a.test/one\n\n  https://a.test/two  \nhttps://a.test/one\nftp://a.test/x\nnot a url\n"
+    );
+    expect(urls).toEqual(["https://a.test/one", "https://a.test/two"]);
+    expect(rejected).toEqual(["ftp://a.test/x", "not a url"]);
+  });
+
+  it("urls-file and headed flags are parsed", () => {
+    const c = new SnapshotCapture();
+    const start = c.parseArgs(["--urls-file=pages.txt", "--headed"]);
+    expect(start).toBe("");
+    expect(c.urlsFile).toBe("pages.txt");
+    expect(c.headed).toBe(true);
+  });
+
+  it("report lists failures before captures", async () => {
+    const { buildBatchReport } = await import("../src/batch.js");
+    const md = buildBatchReport(
+      [
+        { url: "https://a.test/one", ok: true, file: "01_a.test_one.yaml" },
+        { url: "https://a.test/gone", ok: false, error: "HTTP 404" },
+      ],
+      "pages.txt"
+    );
+    expect(md).toContain("- Captured: 1 of 2");
+    expect(md).toContain("- https://a.test/gone (HTTP 404)");
+    expect(md.indexOf("## Failed")).toBeLessThan(md.indexOf("## Captured"));
+    expect(md).toContain("`01_a.test_one.yaml` https://a.test/one");
+  });
+
+  it("trigger header defaults to manual and can be batch", async () => {
+    const dir = await mkdtemp(path.join(tmpdir(), "ps-batch-"));
+    const c = new SnapshotCapture();
+    c.sessionDir = dir;
+    c.writeDiff = false;
+    const base = { note: "", tree: "- heading \"Hi\"", hints: [], hintsTruncated: 0, lastTreeBody: "", lastCaptureUrl: "" };
+    const manual = persistSnapshot(c, [], { ...base, url: "https://a.test/m", step: 1 });
+    const batch = persistSnapshot(c, [], { ...base, url: "https://a.test/b", step: 2, trigger: "batch" });
+    expect(await readFile(path.join(dir, manual.filename), "utf8")).toContain("# Trigger: manual");
+    expect(await readFile(path.join(dir, batch.filename), "utf8")).toContain("# Trigger: batch");
+  });
+});
