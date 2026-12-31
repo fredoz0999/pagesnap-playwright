@@ -20,6 +20,7 @@ import { persistSnapshot, type AltLocator } from "./snapshot-write.js";
 import { buildIndex } from "./pack/index.js";
 import { checkRoleLocators } from "./role-check.js";
 import { ActionRecorder } from "./recorder.js";
+import { AutoTracker, autoKey } from "./auto.js";
 import { isDuplicateCapture, normalizeNote } from "./util-parse.js";
 
 interface TabState {
@@ -56,7 +57,9 @@ export async function runCapture(cap: SnapshotCapture, args: string[]): Promise<
 
   console.log("Session: " + path.resolve(cap.sessionDir));
   console.log("walk the app, Ctrl+M to capture, Ctrl+Q to end");
-  console.log("No auto-capture on navigation. Capture is manual only.");
+  console.log(cap.auto
+    ? "Auto-capture on: each new page is saved once. Ctrl+M for a changed state of the same page."
+    : "No auto-capture on navigation (add --auto for that). Capture is manual only.");
   console.log(cap.lean ? "lean snapshot (use --full for verbose)" : "full snapshot (use --lean for compact YAML)");
   if (cap.goal) console.log("Goal: " + cap.goal);
   console.log();
@@ -123,8 +126,9 @@ export async function runCapture(cap: SnapshotCapture, args: string[]): Promise<
     } catch { /* ignore */ }
   };
 
+  let auto: AutoTracker<Page> | null = null;
   let lastCapture: { at: number; url: string; note: string } | null = null;
-  const saveFromPage = async (page: Page, note: string): Promise<boolean> => {
+  const saveFromPage = async (page: Page, note: string, trigger: "manual" | "auto" = "manual"): Promise<boolean> => {
     note = normalizeNote(note);
     const url = page.url();
     const now = Date.now();
@@ -138,7 +142,7 @@ export async function runCapture(cap: SnapshotCapture, args: string[]): Promise<
       return false;
     }
     try {
-      await evalNamed(page, ["stable", "max"], "return new Promise((callback) => { " + waitReadyJs + " });", cap.lean ? [150, 2000] : [300, 5000]);
+      await evalNamed(page, ["stable", "max"], "return new Promise((callback) => { " + waitReadyJs + " });", trigger === "auto" ? [500, 8000] : cap.lean ? [150, 2000] : [300, 5000]);
     } catch { /* nav */ }
     try {
       await page.evaluate("if (window.__snapshotSetChromeHidden) window.__snapshotSetChromeHidden(true);");
@@ -172,6 +176,8 @@ export async function runCapture(cap: SnapshotCapture, args: string[]): Promise<
         await page.evaluate("if (window.__snapshotSetChromeHidden) window.__snapshotSetChromeHidden(false);");
       } catch { /* ignore */ }
     }
+    // Nobody chose this moment, so make sure the tree belongs to the page we meant to save.
+    if (trigger === "auto" && (!tree.trim() || autoKey(page.url()) !== autoKey(url))) return false;
     let title = "";
     let viewport: { w: number; h: number } | undefined;
     try { title = await page.title(); } catch { /* ignore */ }
@@ -185,12 +191,13 @@ export async function runCapture(cap: SnapshotCapture, args: string[]): Promise<
     } catch { /* ignore */ }
     step++;
     const saved = persistSnapshot(cap, steps, {
-      url, note, tree, hints, hintsTruncated, lastTreeBody, lastCaptureUrl, step, title, viewport, altLocators,
+      url, note, tree, hints, hintsTruncated, lastTreeBody, lastCaptureUrl, step, title, viewport, altLocators, trigger,
     });
     lastTreeBody = saved.lastTreeBody;
     lastCaptureUrl = saved.lastCaptureUrl;
     if (cap.recordActions) recorder.writeStep(cap.sessionDir, saved.filename, recorder.take());
     lastCapture = { at: now, url, note };
+    auto?.saved(url);
     await toast(page, "Saved snapshot #" + step, true);
     return true;
   };
@@ -272,6 +279,7 @@ export async function runCapture(cap: SnapshotCapture, args: string[]): Promise<
 
     cap.sessionStartUrl = startUrl || page.url();
     writePromptPack(cap, sessionStart);
+    if (cap.auto) auto = new AutoTracker<Page>(cap.sessionStartUrl);
 
     for (const pg of context.pages()) {
       await installOnPage(pg);
@@ -318,6 +326,15 @@ export async function runCapture(cap: SnapshotCapture, args: string[]): Promise<
               if (state.capture) {
                 console.log("[manual] snapshot" + (state.note ? ' note="' + state.note + '"' : ""));
                 if (await saveFromPage(pg, state.note ?? "")) captureCount++;
+                break;
+              }
+              const url = pg.url();
+              if (auto?.due(pg, url, Date.now())) {
+                console.log("[auto] " + url);
+                let ok = false;
+                try { ok = await saveFromPage(pg, "", "auto"); } catch { /* navigated away mid-capture */ }
+                if (ok) captureCount++;
+                else auto.failed(url);
                 break;
               }
             }

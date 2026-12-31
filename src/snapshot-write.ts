@@ -67,6 +67,8 @@ export function persistSnapshot(
     step: number;
     title?: string;
     viewport?: { w: number; h: number };
+    /** what started the capture; default "manual" */
+    trigger?: string;
     altLocators?: AltLocator[];
   }
 ): { filename: string; step: number; lastTreeBody: string; lastCaptureUrl: string } {
@@ -86,7 +88,7 @@ export function persistSnapshot(
   if (state.title && state.title.trim()) content.push("# Title: " + state.title.replace(/\n/g, " "));
   if (state.viewport) content.push("# Viewport: " + state.viewport.w + "x" + state.viewport.h);
   content.push("# Captured: " + isoNow(now));
-  content.push("# Trigger: manual");
+  content.push("# Trigger: " + (state.trigger ?? "manual"));
   content.push("# Step: " + stepN);
   if (state.note && state.note.trim()) content.push("# Note: " + state.note.replace(/\n/g, " "));
   if (cap.goal) content.push("# Session goal: " + cap.goal.replace(/\n/g, " "));

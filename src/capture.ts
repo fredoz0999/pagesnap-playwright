@@ -23,6 +23,8 @@ export class SnapshotCapture {
   /** record clicks / typing between captures for replay verification */
   recordActions = true;
   headless = false;
+  /** Capture each new page on the start URL's host as the user navigates (opt-in). */
+  auto = false;
   connectUrl: string | null = null;
   attached = false;
   sessionDir = "";
@@ -110,6 +112,7 @@ export class SnapshotCapture {
 
   applyExtraFlag(a: string, cut: (prefix: string) => string): void {
     if (a === "--headless") { this.headless = true; return; }
+    if (a === "--auto") { this.auto = true; return; }
     if (a === "--headed") { this.headed = true; return; }
     if (a.startsWith("--urls-file=")) { this.urlsFile = emptyToNull(cut("--urls-file=")); return; }
     if (a.startsWith("--connect=")) { this.connectUrl = cut("--connect="); return; }
@@ -152,6 +155,7 @@ export class SnapshotCapture {
     if ("saveStorage" in props) this.saveStoragePath = emptyToNull(props.saveStorage);
     if ("toolbarPosition" in props) this.toolbarPosition = normalizeToolbarPosition(props.toolbarPosition);
     if ("timezone" in props) this.setTimezone(props.timezone);
+    if ("auto" in props) this.auto = parseBool(props.auto);
     if ("headless" in props) this.headless = parseBool(props.headless);
     if ("connect" in props) this.connectUrl = emptyToNull(props.connect);
     if ("cdp" in props) this.connectUrl = emptyToNull(props.cdp) ?? this.connectUrl;

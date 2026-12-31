@@ -6,8 +6,8 @@ Captures rich YAML snapshots so an LLM can generate tests with better locators a
 
 Playwright counterpart of [pagesnap-selenium](https://github.com/fredoz0999/pagesnap-selenium).
 
-Unlike auto-nav capture tools, this does **not** auto-capture on navigation.
-You capture only when you press **Ctrl+M** (Cmd+M on Mac).
+By default it does **not** auto-capture on navigation: you capture when you press **Ctrl+M** (Cmd+M on Mac).
+Add `--auto` to save each new page as you browse, or `--urls-file=` for an unattended list.
 
 This is **not** a spec.ts emitter and **not** Playwright `ariaSnapshot()`.
 
@@ -40,7 +40,21 @@ Full cheatsheet: **[Tutorial.md](Tutorial.md)**
 | **Ctrl+Shift+M / Cmd+Shift+M** | Capture with note (`action:` / `assert:` / `data:` prefixes welcome) |
 | **Ctrl+Q / Cmd+Q** | End session |
 
-Never Ctrl+K. No auto-capture on navigation. Toast: Saved snapshot #N. `data-snapshot-tool` is excluded from YAML.
+Never Ctrl+K. No auto-capture on navigation unless `--auto` is on. Toast: Saved snapshot #N. `data-snapshot-tool` is excluded from YAML.
+
+## Auto capture (you browse, it captures)
+
+```
+npm run capture -- https://example.com --auto
+```
+
+Browse normally; each new page is saved once it settles, and a toast confirms it. Press Ctrl+Q to end.
+
+- Each URL is saved once per session. In-page anchors (`#section`) do not count as new pages; client-side routes do.
+- A changed state on the same URL (open accordion, filled form, second tab) is not detected. Press Ctrl+M for those.
+- Only the start URL's host is saved, so SSO and third-party pages you pass through are not. Ctrl+M still works there.
+- Stay on a page until the toast appears. Leaving sooner means it is not saved.
+- `auto=true` in `capture.config.properties` makes it the default.
 
 ## Batch capture (URL list)
 

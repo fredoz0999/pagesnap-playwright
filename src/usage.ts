@@ -1,7 +1,7 @@
 export function usageText(): string {
   return [
     "PageSnap - manual YAML page snapshots for LLM test generation.",
-    "Playwright is the browser driver only. Capture is never automatic on navigation.",
+    "Playwright is the browser driver only. Capture is manual unless you pass --auto or --urls-file.",
     "",
     "Demo",
     "  npm install",
@@ -15,6 +15,11 @@ export function usageText(): string {
     "Usage",
     "  npm run capture -- <url> [options]",
     "  npm run capture -- --connect=<cdp-url>   (optional url if a tab is already open)",
+    "",
+    "Auto (you browse, it captures)",
+    "  npm run capture -- https://app.com --auto",
+    "  Saves each new page once, on the start URL's host only. Ctrl+M still works for",
+    "  a changed state of the same page (open accordion, filled form).",
     "",
     "Batch (unattended, no toolbar, headless)",
     "  npm run capture -- --urls-file=urls.txt",
@@ -51,6 +56,7 @@ export function usageText(): string {
     "  --no-pack                   Skip building lean/ (compact snapshots + query index) at session end",
     "  --no-record                 Do not record clicks/typing between captures (replay verify needs them)",
     "  --headless                  Launch headless (manual capture is harder)",
+    "  --auto                      Capture each new page as you navigate",
     "  --urls-file=<file>          Batch mode: capture every URL in the file, unattended",
     "  --headed                    Batch mode only: show the browser window",
     "  --timezone=<iana>           Session-folder timestamps (default America/New_York)",
