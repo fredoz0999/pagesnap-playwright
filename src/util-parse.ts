@@ -71,3 +71,26 @@ export function isDuplicateCapture(
   return now - last.at < DUP_WINDOW_MS && last.url === url && last.note === note;
 }
 
+/**
+ * URL list for batch capture: one URL per line. Blank lines and `#` comments are skipped,
+ * duplicates are dropped (first one wins), and only http(s) URLs are kept.
+ */
+export function parseUrlList(raw: string): { urls: string[]; rejected: string[] } {
+  const urls: string[] = [];
+  const rejected: string[] = [];
+  const seen = new Set<string>();
+  for (const line of String(raw ?? "").split(/\r?\n/)) {
+    const t = line.trim();
+    if (!t || t.startsWith("#")) continue;
+    let ok = false;
+    try {
+      const u = new URL(t);
+      ok = u.protocol === "http:" || u.protocol === "https:";
+    } catch { /* not a URL */ }
+    if (!ok) { rejected.push(t); continue; }
+    if (seen.has(t)) continue;
+    seen.add(t);
+    urls.push(t);
+  }
+  return { urls, rejected };
+}
