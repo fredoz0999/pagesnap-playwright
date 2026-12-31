@@ -350,24 +350,16 @@ describe("locator scores", () => {
     return new Function(helpers + "; return { SCORE, locatorScore, stampScore };")();
   }
 
-  it("SCORE map matches LocatorLabs-style PageSnap by values", async () => {
+  it("SCORE map follows Playwright's own generator order (user-facing first, structure last)", async () => {
     const { SCORE, locatorScore, stampScore } = await loadScoreHelpers();
-    expect(SCORE).toEqual({
-      testid: 98,
-      role: 95,
-      label: 90,
-      id: 90,
-      name: 88,
-      placeholder: 85,
-      linkText: 75,
-      css: 60,
-      xpath: 40,
-    });
+    const order = Object.entries(SCORE).sort((a, b) => (b[1] as number) - (a[1] as number)).map(([k]) => k);
+    expect(order).toEqual(["testid", "role", "placeholder", "label", "alt", "text", "title", "id", "name", "linkText", "css", "xpath"]);
     expect(locatorScore("testid")).toBe(98);
     expect(locatorScore("role")).toBe(95);
     expect(locatorScore("css")).toBe(60);
     expect(locatorScore("xpath")).toBe(40);
-    expect(stampScore({ by: "id" }).score).toBe(90);
+    expect(stampScore({ by: "id" }).score).toBe(80);
+    expect(locatorScore("testid", 3)).toBe(40); // non-unique is capped
   });
 
   it("caps score at 40 when matches is present without raising xpath", async () => {
@@ -515,8 +507,8 @@ describe("capture-tree locator ranking", () => {
   it("picks locators sorted by score descending then stability then byRank", async () => {
     const src = await readFile(treeJs, "utf8");
     const body = src.slice(src.indexOf("const buildLocators"), src.indexOf("const readValue"));
-    expect(body).toContain("b.score - a.score");
-    expect(body).toContain("testid: 0, role: 1, label: 2, id: 3, name: 4");
+    expect(body).toContain("(b.score - scopePenalty(b)) - (a.score - scopePenalty(a))");
+    expect(body).toContain("testid: 0, role: 1, placeholder: 2, label: 3, alt: 4, text: 5, title: 6, id: 7, name: 8");
   });
 });
 
@@ -553,7 +545,7 @@ describe("accessible name cleanup", () => {
   async function loadCleanAccName(): Promise<(s: string) => string> {
     const src = await readFile(treeJs, "utf8");
     const start = src.indexOf("const cleanAccName = (s) => {");
-    const end = src.indexOf("const accessibleName = (el) => {");
+    const end = src.indexOf("const accessibleName = (el, strict) => {");
     expect(start).toBeGreaterThan(-1);
     expect(end).toBeGreaterThan(start);
     const helpers = src.slice(start, end);
@@ -582,3 +574,37 @@ describe("accessible name cleanup", () => {
   });
 });
 
+
+describe("batch url list", () => {
+  it("keeps http(s) urls, skips comments, blanks and duplicates", async () => {
+    const { parseUrlList } = await import("../src/util-parse.js");
+    const { urls, rejected } = parseUrlList(
+      "# knowledge hub\nhttps://a.test/one\n\n  https://a.test/two  \nhttps://a.test/one\nftp://a.test/x\nnot a url\n"
+    );
+    expect(urls).toEqual(["https://a.test/one", "https://a.test/two"]);
+    expect(rejected).toEqual(["ftp://a.test/x", "not a url"]);
+  });
+
+  it("urls-file and headed flags are parsed", () => {
+    const c = new SnapshotCapture();
+    const start = c.parseArgs(["--urls-file=pages.txt", "--headed"]);
+    expect(start).toBe("");
+    expect(c.urlsFile).toBe("pages.txt");
+    expect(c.headed).toBe(true);
+  });
+
+  it("report lists failures before captures", async () => {
+    const { buildBatchReport } = await import("../src/batch.js");
+    const md = buildBatchReport(
+      [
+        { url: "https://a.test/one", ok: true, file: "01_a.test_one.yaml" },
+        { url: "https://a.test/gone", ok: false, error: "HTTP 404" },
+      ],
+      "pages.txt"
+    );
+    expect(md).toContain("- Captured: 1 of 2");
+    expect(md).toContain("- https://a.test/gone (HTTP 404)");
+    expect(md.indexOf("## Failed")).toBeLessThan(md.indexOf("## Captured"));
+    expect(md).toContain("`01_a.test_one.yaml` https://a.test/one");
+  });
+});

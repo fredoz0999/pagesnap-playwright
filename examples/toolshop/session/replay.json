@@ -1,0 +1,10 @@
+{
+  "vars": {
+    "email": {
+      "value": "ps1792639183751@example.com"
+    },
+    "password": {
+      "secret": true
+    }
+  }
+}

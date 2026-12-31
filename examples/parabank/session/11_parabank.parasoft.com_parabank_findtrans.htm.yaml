@@ -1,0 +1,146 @@
+# URL: https://parabank.parasoft.com/parabank/findtrans.htm
+# Title: ParaBank | Find Transactions
+# Viewport: 1280x900
+# Captured: 2026-10-22T03:17:49Z
+# Trigger: manual
+# Step: 11
+# Note: action: click Find Transactions by amount | assert: results table lists the Bill Payment to Electric Co
+# Session goal: Parabank: register, open savings account, transfer, pay bill, find transaction
+
+- img
+- img "ParaBank":
+  locators:
+    - {by: alt, value: "ParaBank", stability: medium, score: 89}
+- text "Experience the difference"
+- list
+  - listitem
+  - listitem
+    - link "About Us" [dup 1/2]:
+      locators:
+        - {by: role, value: "link", name: "About Us", scopeBy: role, scopeValue: "list", scopeText: "Admin Page", stability: medium, score: 95}
+  - listitem
+    - link "Services" [dup 1/2]:
+      locators:
+        - {by: role, value: "link", name: "Services", scopeBy: role, scopeValue: "list", scopeText: "Admin Page", stability: medium, score: 95}
+  - listitem
+    - link "Products" [dup 1/2]:
+      locators:
+        - {by: role, value: "link", name: "Products", scopeBy: role, scopeValue: "list", scopeText: "Admin Page", stability: medium, score: 95}
+  - listitem
+    - link "Locations" [dup 1/2]:
+      locators:
+        - {by: role, value: "link", name: "Locations", scopeBy: role, scopeValue: "list", scopeText: "Admin Page", stability: medium, score: 95}
+  - listitem
+    - link "Admin Page":
+      locators:
+        - {by: role, value: "link", name: "Admin Page", stability: medium, score: 95}
+- list
+  - listitem
+    - link "home":
+      locators:
+        - {by: role, value: "link", name: "home", stability: medium, score: 95}
+  - listitem
+    - link "about":
+      locators:
+        - {by: role, value: "link", name: "about", stability: medium, score: 95}
+  - listitem
+    - link "contact":
+      locators:
+        - {by: role, value: "link", name: "contact", stability: medium, score: 95}
+- text "Page Snap"
+- text "Welcome"
+- heading "Account Services" [level=2]
+- list
+  - listitem
+    - link "Open New Account":
+      locators:
+        - {by: role, value: "link", name: "Open New Account", stability: medium, score: 95}
+  - listitem
+    - link "Accounts Overview":
+      locators:
+        - {by: role, value: "link", name: "Accounts Overview", stability: medium, score: 95}
+  - listitem
+    - link "Transfer Funds":
+      locators:
+        - {by: role, value: "link", name: "Transfer Funds", stability: medium, score: 95}
+  - listitem
+    - link "Bill Pay":
+      locators:
+        - {by: role, value: "link", name: "Bill Pay", stability: medium, score: 95}
+  - listitem
+    - link "Find Transactions":
+      locators:
+        - {by: role, value: "link", name: "Find Transactions", stability: medium, score: 95}
+  - listitem
+    - link "Update Contact Info":
+      locators:
+        - {by: role, value: "link", name: "Update Contact Info", stability: medium, score: 95}
+  - listitem
+    - link "Request Loan":
+      locators:
+        - {by: role, value: "link", name: "Request Loan", stability: medium, score: 95}
+  - listitem
+    - link "Log Out":
+      locators:
+        - {by: role, value: "link", name: "Log Out", stability: medium, score: 95}
+- heading "Transaction Results" [level=1]
+- table
+  - row
+    - columnheader "Date"
+    - columnheader "Transaction"
+    - columnheader "Debit (-)"
+    - columnheader "Credit (+)"
+  - row
+    - cell "10-21-2026"
+    - cell "Bill Payment to Electric Co"
+      - link "Bill Payment to Electric Co":
+        locators:
+          - {by: role, value: "link", name: "Bill Payment to Electric Co", stability: medium, score: 95}
+    - cell "$12.34"
+    - cell
+- list
+  - listitem
+    - link "Home":
+      locators:
+        - {by: role, value: "link", name: "Home", stability: medium, score: 95}
+  - listitem
+    - link "About Us" [dup 2/2]:
+      locators:
+        - {by: role, value: "link", name: "About Us", scopeBy: role, scopeValue: "list", scopeText: "Site Map", stability: medium, score: 95}
+  - listitem
+    - link "Services" [dup 2/2]:
+      locators:
+        - {by: role, value: "link", name: "Services", scopeBy: role, scopeValue: "list", scopeText: "Site Map", stability: medium, score: 95}
+  - listitem
+    - link "Products" [dup 2/2]:
+      locators:
+        - {by: role, value: "link", name: "Products", scopeBy: role, scopeValue: "list", scopeText: "Site Map", stability: medium, score: 95}
+  - listitem
+    - link "Locations" [dup 2/2]:
+      locators:
+        - {by: role, value: "link", name: "Locations", scopeBy: role, scopeValue: "list", scopeText: "Site Map", stability: medium, score: 95}
+  - listitem
+    - link "Site Map":
+      locators:
+        - {by: role, value: "link", name: "Site Map", stability: medium, score: 95}
+  - listitem
+    - link "Contact Us":
+      locators:
+        - {by: role, value: "link", name: "Contact Us", stability: medium, score: 95}
+- text "© Parasoft. All rights reserved."
+- list
+  - listitem
+  - listitem
+    - link "www.parasoft.com":
+      locators:
+        - {by: role, value: "link", name: "www.parasoft.com", stability: medium, score: 95}
+
+# --- All <select> options ---
+# <select> "accountId":
+#   - 15120
+#   - 15009 (selected)
+
+# --- Tables (headers + first rows) ---
+# table "transactionTable":
+#   headers: Date | Transaction | Debit (-) | Credit (+)
+#   row 1: 10-21-2026 | Bill Payment to Electric Co | $12.34 | 

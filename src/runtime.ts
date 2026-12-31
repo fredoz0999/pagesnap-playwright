@@ -16,7 +16,10 @@ import type { HintRec } from "./hints.js";
 import { printUsage } from "./usage.js";
 import { applySessionFolderName, sessionFolderTs } from "./session.js";
 import { refreshFlow, writePromptPack, type StepRecord } from "./session-pack.js";
-import { persistSnapshot } from "./snapshot-write.js";
+import { persistSnapshot, type AltLocator } from "./snapshot-write.js";
+import { buildIndex } from "./pack/index.js";
+import { checkRoleLocators } from "./role-check.js";
+import { ActionRecorder } from "./recorder.js";
 import { isDuplicateCapture, normalizeNote } from "./util-parse.js";
 
 interface TabState {
@@ -66,6 +69,9 @@ export async function runCapture(cap: SnapshotCapture, args: string[]): Promise<
   let lastTreeBody = "";
   let lastCaptureUrl = "";
   let captureCount = 0;
+  // Actions between captures, so `pack verify` can replay into every captured state.
+  const recorder = new ActionRecorder();
+  recorder.redactEmails = cap.redactEmails;
 
   const installOnPage = async (page: Page) => {
     try {
@@ -140,8 +146,9 @@ export async function runCapture(cap: SnapshotCapture, args: string[]): Promise<
     let tree = "";
     let hints: HintRec[] = [];
     let hintsTruncated = 0;
+    let altLocators: AltLocator[] = [];
     try {
-      const result = await evalNamed<{ tree?: string; hints?: HintRec[]; hintsTruncated?: number }>(
+      const result = await evalNamed<{ tree?: string; hints?: HintRec[]; hintsTruncated?: number; locators?: AltLocator[] }>(
         page,
         ["opts"],
         captureTreeJs,
@@ -151,7 +158,15 @@ export async function runCapture(cap: SnapshotCapture, args: string[]): Promise<
         tree = result.tree != null ? String(result.tree) : "";
         if (Array.isArray(result.hints)) hints = result.hints.filter(Boolean) as HintRec[];
         hintsTruncated = Number(result.hintsTruncated ?? 0);
+        if (Array.isArray(result.locators)) altLocators = result.locators;
       } else if (result != null) tree = String(result);
+      try {
+        // Playwright's own engine is the judge of role locators (see role-check.ts).
+        // Runs while the toolbar is hidden so its buttons cannot add matches.
+        const checked = await checkRoleLocators(page, tree, altLocators);
+        tree = checked.tree;
+        altLocators = checked.locators;
+      } catch { /* keep the in-page result */ }
     } finally {
       try {
         await page.evaluate("if (window.__snapshotSetChromeHidden) window.__snapshotSetChromeHidden(false);");
@@ -170,10 +185,11 @@ export async function runCapture(cap: SnapshotCapture, args: string[]): Promise<
     } catch { /* ignore */ }
     step++;
     const saved = persistSnapshot(cap, steps, {
-      url, note, tree, hints, hintsTruncated, lastTreeBody, lastCaptureUrl, step, title, viewport,
+      url, note, tree, hints, hintsTruncated, lastTreeBody, lastCaptureUrl, step, title, viewport, altLocators,
     });
     lastTreeBody = saved.lastTreeBody;
     lastCaptureUrl = saved.lastCaptureUrl;
+    if (cap.recordActions) recorder.writeStep(cap.sessionDir, saved.filename, recorder.take());
     lastCapture = { at: now, url, note };
     await toast(page, "Saved snapshot #" + step, true);
     return true;
@@ -204,6 +220,9 @@ export async function runCapture(cap: SnapshotCapture, args: string[]): Promise<
     }, cap.toolbarPosition);
     await context.addInitScript({ path: injectedPath("snapshot-chrome.js") });
     context.on("page", (page) => { void installOnPage(page); });
+    if (cap.recordActions) {
+      try { await recorder.attach(context); } catch (e) { console.error("Action recording off:", e instanceof Error ? e.message : e); }
+    }
 
     if (cap.loadStoragePath && cap.attached) {
       try {
@@ -350,8 +369,21 @@ export async function runCapture(cap: SnapshotCapture, args: string[]): Promise<
     }
   }
 
+  if (cap.recordActions && captureCount > 0) {
+    try { recorder.writeReplayRules(cap.sessionDir); } catch { /* best effort */ }
+  }
   refreshFlow(cap, steps, cap.writeDiff);
   console.log("\nDone! " + captureCount + " capture(s) in " + path.resolve(cap.sessionDir));
+  if (cap.buildPack && captureCount > 0) {
+    try {
+      const idx = await buildIndex(cap.sessionDir);
+      const pct = Math.round((1 - idx.stats.compactTokens / Math.max(1, idx.stats.rawTokens)) * 100);
+      console.log("Lean pack: ~" + idx.stats.rawTokens + " -> ~" + idx.stats.compactTokens + " tokens (-" + pct + "%), "
+        + idx.stats.chunkCount + " chunks. See lean/PACK.md");
+    } catch (e) {
+      console.error("Lean pack skipped:", e instanceof Error ? e.message : e);
+    }
+  }
 }
 
 function renameSession(cap: SnapshotCapture, optionalName: string): void {

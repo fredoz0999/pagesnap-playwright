@@ -18,6 +18,10 @@ export class SnapshotCapture {
   redactPasswords = true;
   redactEmails = true;
   writeDiff = true;
+  /** build lean/ (compact + chunk index) when the session ends */
+  buildPack = true;
+  /** record clicks / typing between captures for replay verification */
+  recordActions = true;
   headless = false;
   connectUrl: string | null = null;
   attached = false;
@@ -30,6 +34,10 @@ export class SnapshotCapture {
   toolbarPosition = "right";
   lean = true;
   noUrls = true;
+  /** Batch mode: file with one URL per line. Capture runs unattended, no toolbar. */
+  urlsFile: string | null = null;
+  /** Batch mode opens a visible window instead of running headless. */
+  headed = false;
 
   static sessionFolderTs = sessionFolderTs;
   static parseCookieJson = parseCookieJson;
@@ -77,6 +85,8 @@ export class SnapshotCapture {
     else if (a === "--no-hints") this.includeHints = false;
     else if (a === "--no-redact") { this.redactPasswords = false; this.redactEmails = false; }
     else if (a === "--no-diff") this.writeDiff = false;
+    else if (a === "--no-pack") this.buildPack = false;
+    else if (a === "--no-record") this.recordActions = false;
     else if (a === "--flat") this.sessionSubdir = false;
     else if (a.startsWith("--output=")) this.outputRoot = path.resolve(cut("--output="));
     else if (a.startsWith("--framework=")) this.framework = cut("--framework=");
@@ -100,6 +110,8 @@ export class SnapshotCapture {
 
   applyExtraFlag(a: string, cut: (prefix: string) => string): void {
     if (a === "--headless") { this.headless = true; return; }
+    if (a === "--headed") { this.headed = true; return; }
+    if (a.startsWith("--urls-file=")) { this.urlsFile = emptyToNull(cut("--urls-file=")); return; }
     if (a.startsWith("--connect=")) { this.connectUrl = cut("--connect="); return; }
     if (a.startsWith("--cdp=")) { this.connectUrl = cut("--cdp="); return; }
     console.error("Unknown option: " + a);
@@ -127,6 +139,8 @@ export class SnapshotCapture {
     if ("redactPasswords" in props) this.redactPasswords = parseBool(props.redactPasswords);
     if ("redactEmails" in props) this.redactEmails = parseBool(props.redactEmails);
     if ("writeDiff" in props) this.writeDiff = parseBool(props.writeDiff);
+    if ("buildPack" in props) this.buildPack = parseBool(props.buildPack);
+    if ("recordActions" in props) this.recordActions = parseBool(props.recordActions);
     if ("maxTableRows" in props) this.maxTableRows = parseIntOr(props.maxTableRows, this.maxTableRows, "maxTableRows");
     if ("framework" in props) this.framework = props.framework.trim();
     if ("style" in props) this.style = props.style.trim();
@@ -155,6 +169,12 @@ export class SnapshotCapture {
   }
 
   async run(args: string[]): Promise<void> {
+    if (args.some((a) => a.startsWith("--urls-file="))) {
+      const batch = await import("./batch.js");
+      const failed = await batch.runBatch(this, args);
+      if (failed > 0) process.exitCode = 1;
+      return;
+    }
     const mod = await import("./runtime.js");
     await mod.runCapture(this, args);
   }
